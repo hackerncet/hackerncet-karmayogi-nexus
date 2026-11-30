@@ -44,13 +44,20 @@ export class CompatibleLLM implements LLMProvider, EmbeddingProvider {
         "https://karmayogi-nexus.onrender.com";
       headers["X-OpenRouter-Title"] = "Karmayogi Nexus";
     }
-    const res = await fetch(`${base.replace(/\/$/, "")}/${path}`, {
+    let res: Response;
+    try {
+      res = await fetch(`${base.replace(/\/$/, "")}/${path}`, {
       method: "POST",
       headers,
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(25000),
       redirect: "error",
-    });
+      });
+    } catch (e) {
+      if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError"))
+        throw new HttpError(504, "AI provider timed out. Please retry with fewer questions.");
+      throw new HttpError(503, "AI provider could not be reached. Please retry later.");
+    }
     if (!res.ok)
       throw new HttpError(
         503,
@@ -84,9 +91,11 @@ export class CompatibleLLM implements LLMProvider, EmbeddingProvider {
           )
           .min(1),
       })
-      .parse(raw);
+      .safeParse(raw);
+    if (!response.success)
+      throw new HttpError(502, "AI provider returned an incomplete response. Try again or use a compatible model.");
     try {
-      return JSON.parse(response.choices[0].message.content);
+      return JSON.parse(response.data.choices[0].message.content);
     } catch {
       throw new HttpError(502, "AI output is not valid structured JSON.");
     }
@@ -159,7 +168,7 @@ export function validateQuestions(raw: unknown, chunks: Chunk[]) {
     .parse(raw);
   const seen = new Set<string>();
   for (const q of questions) {
-    const key = q.stem.toLowerCase().replace(/\W/g, "");
+    const key = q.stem.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
     if (seen.has(key))
       throw new HttpError(422, "Duplicate generated questions rejected.");
     seen.add(key);
