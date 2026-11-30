@@ -92,6 +92,9 @@ export type DemoState = {
   messages: { role: "user" | "assistant"; content: string }[];
   assessmentDrafts: Record<string, Record<string, number[]>>;
   liveAssessments?: { id: string; title: string }[];
+  workspaceMembership?: { organizationId: string; departmentId: string | null; role: Role };
+  auditRecords?: { id: string; action: string; resource_id: string | null; created_at: string }[];
+  savedScenarios?: { id: string; created_at: string; assumptions: unknown }[];
   organizationAnalytics?: {
     competency_id: string;
     learners: number;

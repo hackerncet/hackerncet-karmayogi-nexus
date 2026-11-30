@@ -215,6 +215,12 @@ export function TrainerScreen({
             : "Generated questions remain drafts until trainer review. Structure and citations are validated; factual correctness requires human review."}
         </p>
       </div>
+      {!demo && section === "materials" && <div className="stats-grid">{[
+        ["Uploaded materials", state.materials.length],
+        ["Ready sources", state.materials.filter((m) => m.status === "ready").length],
+        ["Draft questions", state.questions.length - state.approvedQuestions.length],
+        ["Approved questions", state.approvedQuestions.length],
+      ].map(([label, value]) => <Card key={label} className="stat-card"><div className="stat-top">{label}</div><div className="stat-value">{value}</div></Card>)}</div>}
       {section === "materials" && (
         <>
           <Card>

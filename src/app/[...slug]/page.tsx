@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Workspace } from "@/components/workspace";
-import { supportedRoots } from "@/lib/routes";
+import { supportedRoots, roleHome } from "@/lib/routes";
 import { LiveProvider } from "@/components/workspace-context";
 import { AuthForm } from "@/components/auth-form";
-import { configured } from "@/lib/supabase/server";
+import { configured, actor } from "@/lib/supabase/server";
 import { workspaceSnapshot } from "@/services/snapshot";
 import { HttpError } from "@/lib/http";
 import { IntegrationStatus } from "@/components/admin-screens";
@@ -54,11 +54,26 @@ const copy: Record<string, { title: string; paragraphs: string[] }> = {
 };
 export default async function Page({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string[] }>;
+  searchParams: Promise<{ oauth?: string | string[] }>;
 }) {
   const { slug } = await params;
   const path = "/" + slug.join("/");
+  const legacyPassword = process.env.AUTH_ALLOW_LEGACY_PASSWORD === "true";
+  if (!legacyPassword && ["/signup", "/forgot-password", "/reset-password"].includes(path)) redirect("/login");
+  if (path === "/workspace") {
+    let destination: string;
+    try {
+      const { membership } = await actor();
+      destination = roleHome(membership.role);
+    } catch (e) {
+      if (!(e instanceof HttpError)) throw e;
+      destination = e.status === 403 || e.status === 409 ? "/unauthorized" : "/login";
+    }
+    redirect(destination);
+  }
   if (
     ["login", "signup", "forgot-password", "reset-password"].includes(
       slug[0],
@@ -72,6 +87,8 @@ export default async function Page({
             slug[0] as "login" | "signup" | "forgot-password" | "reset-password"
           }
           configured={configured()}
+          legacyPassword={legacyPassword}
+          oauthFailed={(await searchParams).oauth === "failed"}
         />
       </main>
     );
@@ -107,7 +124,7 @@ export default async function Page({
         : slug[0] === "admin"
           ? (["department_admin", "platform_admin"] as const)
           : undefined;
-    snapshot = await workspaceSnapshot(allowed ? [...allowed] : undefined);
+    snapshot = await workspaceSnapshot(allowed ? [...allowed] : undefined, path);
     if (
       slug[0] === "admin" &&
       ["users", "integrations", "audit-logs"].includes(slug[1]) &&

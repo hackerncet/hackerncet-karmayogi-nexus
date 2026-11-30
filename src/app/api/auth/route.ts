@@ -17,10 +17,13 @@ export async function POST(req: Request) {
     const action = z
       .enum(["login", "signup", "google", "forgot-password", "reset-password", "logout"])
       .parse(form.get("action"));
+    if (action !== "google" && action !== "logout" && process.env.AUTH_ALLOW_LEGACY_PASSWORD !== "true")
+      throw new HttpError(403, "Use Sign in with Google to access your workspace.");
     const db = await createClient();
     const origin = appOrigin();
     if (action === "logout") {
-      await db.auth.signOut();
+      const { error } = await db.auth.signOut();
+      if (error) throw new HttpError(503, "Sign-out could not be completed. Try again.");
       return NextResponse.redirect(`${origin}/login`, 303);
     }
     if (action === "reset-password") {
@@ -30,7 +33,7 @@ export async function POST(req: Request) {
         throw new HttpError(401, "Open a valid recovery link first.");
       const { error } = await db.auth.updateUser({ password });
       if (error) throw new HttpError(422, "Password could not be updated.");
-      return Response.json({ redirect: "/dashboard" });
+      return Response.json({ redirect: "/workspace" });
     }
     if (action === "google") {
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -42,6 +45,7 @@ export async function POST(req: Request) {
         {
           headers: { apikey: publishableKey },
           cache: "no-store",
+          signal: AbortSignal.timeout(8000),
         },
       );
       if (!settingsResponse.ok)
@@ -59,7 +63,7 @@ export async function POST(req: Request) {
         );
       const { data, error } = await db.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${origin}/auth/callback` },
+        options: { redirectTo: `${origin}/auth/callback`, skipBrowserRedirect: true },
       });
       if (error || !data.url)
         throw new HttpError(
@@ -100,7 +104,7 @@ export async function POST(req: Request) {
         401,
         "Email or password is incorrect, or email confirmation is pending.",
       );
-    return Response.json({ redirect: "/dashboard" });
+    return Response.json({ redirect: "/workspace" });
   } catch (e) {
     return apiError(e);
   }

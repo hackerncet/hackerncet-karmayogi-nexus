@@ -103,6 +103,9 @@ export function WorkspaceShell({
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
   }, [open, isMobile]);
+  const trainerArea = !demo && path.startsWith("/trainer");
+  const adminArea = !demo && path.startsWith("/admin");
+  const managementArea = trainerArea || adminArea;
   const active = learnerLinks.find(
     (l) => path === l[0] || path.startsWith(l[0] + "/"),
   );
@@ -160,7 +163,7 @@ export function WorkspaceShell({
             <small>
               {demo
                 ? "Independent SIH demonstration"
-                : "Personal learning workspace"}
+                : trainerArea ? "Trainer Studio" : adminArea ? "Administration console" : "Learner workspace"}
             </small>
           </div>
         </div>
@@ -196,8 +199,15 @@ export function WorkspaceShell({
           </label>
         )}
         <nav className="sidebar-nav">
-          <p className="nav-label">YOUR WORKSPACE</p>
-          {learnerLinks.map(([url, key, Icon]) => (
+          <p className="nav-label">{trainerArea ? "TRAINER STUDIO" : adminArea ? "ADMINISTRATION" : "YOUR WORKSPACE"}</p>
+          {trainerArea && [["/trainer/materials", "Learning materials"], ["/trainer/question-bank", "Question bank"], ["/trainer/assessment-builder", "Assessment builder"], ["/trainer/assessments", "Published assessments"], ["/trainer/analytics", "Quality review"]].map(([url, label]) => (
+            <Link key={url} href={href(url)} className={`nav-link ${path === url || (path === "/trainer" && url === "/trainer/materials") ? "active" : ""}`} onClick={() => setOpen(false)}><BookOpen size={16} />{label}</Link>
+          ))}
+          {adminArea && [["/admin", "Analytics overview"], ["/admin/workforce", "Workforce"], ["/admin/competency-framework", "Competency framework"], ["/admin/learning-plans", "Training plans"], ["/admin/training-programmes", "Training programmes"], ["/admin/impact-simulator", "Impact simulator"], ...(role === "platform_admin" ? [["/admin/users", "Access controls"], ["/admin/audit-logs", "Audit logs"], ["/admin/integrations", "Integrations"]] : [])].map(([url, label]) => (
+            <Link key={url} href={href(url)} className={`nav-link ${path === url ? "active" : ""}`} onClick={() => setOpen(false)}><Building2 size={16} />{label}</Link>
+          ))}
+          {managementArea && <Link className="nav-link" href={href("/dashboard")}><LayoutDashboard size={16} />Learner workspace</Link>}
+          {!managementArea && learnerLinks.map(([url, key, Icon]) => (
             <Link
               className={`nav-link ${path === url || path.startsWith(url + "/") ? "active" : ""}`}
               key={url}
@@ -212,7 +222,7 @@ export function WorkspaceShell({
           {(demo || role !== "learner") && (
             <>
               <p className="nav-label">
-                MANAGEMENT {demo ? "· SIMULATED" : ""}
+                {managementArea ? "SWITCH WORKSPACE" : "MANAGEMENT"} {demo ? "· SIMULATED" : ""}
               </p>
               {(demo || role === "trainer" || role === "platform_admin") && (
                 <Link
@@ -324,7 +334,7 @@ export function WorkspaceShell({
             <Link href={href("/settings")}>Reset demonstration</Link>
           </div>
         )}
-        {!demo && (
+        {!demo && !managementArea && (
           <div className="demo-banner">
             <Info size={13} />
             <span>
@@ -350,7 +360,7 @@ export function WorkspaceShell({
               <p>
                 {path === "/dashboard"
                   ? "Your role. Your evidence. Your next move."
-                  : "Turn learning into measurable, evidence-backed progress."}
+                  : trainerArea ? "Manage source material, reviewed questions and published assessments." : adminArea ? "Monitor authorized workforce evidence and operational controls." : "Turn learning into measurable, evidence-backed progress."}
               </p>
             </div>
             <Badge tone={demo ? "amber" : "teal"}>

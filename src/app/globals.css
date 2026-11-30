@@ -2026,3 +2026,7 @@ html[data-theme="dark"] .button-primary {
     scroll-behavior: auto !important;
   }
 }
+
+/* Enterprise access screen: use the same accessible theme tokens as the workspaces. */
+.auth-wrap .google-auth { margin: 28px 0 20px; }
+.auth-wrap .google-auth .button { min-height: 48px; width: 100%; justify-content: center; }
