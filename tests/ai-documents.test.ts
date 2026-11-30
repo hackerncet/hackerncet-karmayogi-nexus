@@ -62,6 +62,12 @@ describe("AI validation and retrieval", () => {
     ])
       expect(() => validateQuestions({ questions }, chunks)).toThrow();
   });
+  it("distinguishes Hindi question stems and still rejects duplicates", () => {
+    const first = { ...q, stem: "स्तरीकृत नमूना चयन किस प्रकार किया जाता है?" };
+    const second = { ...q, stem: "जनसंख्या के समूहों का विभाजन क्यों किया जाता है?" };
+    expect(validateQuestions({ questions: [first, second] }, chunks)).toHaveLength(2);
+    expect(() => validateQuestions({ questions: [first, first] }, chunks)).toThrow("Duplicate");
+  });
   it("does not invent relevant context", () => {
     expect(
       retrieveLexically("How does stratified sampling work?", chunks),

@@ -7,12 +7,6 @@ export async function POST(req: Request) {
     originCheck(req);
     const options = generationInput.parse(await jsonBody(req));
     const { db, user, membership } = await actor(["trainer", "platform_admin"]);
-    const { data: budget, error: budgetError } = await db.rpc(
-      "take_ai_budget",
-      { purpose: "questions" },
-    );
-    if (budgetError || !budget)
-      throw new HttpError(429, "AI request limit reached. Try again later.");
     const { data: material } = await db
       .from("learning_materials")
       .select("id")
@@ -29,6 +23,12 @@ export async function POST(req: Request) {
       .limit(12);
     if (!chunks?.length)
       throw new HttpError(422, "Material has no indexed text.");
+    const { data: budget, error: budgetError } = await db.rpc(
+      "take_ai_budget",
+      { purpose: "questions" },
+    );
+    if (budgetError || !budget)
+      throw new HttpError(429, "AI request limit reached. Try again later.");
     const provider = new CompatibleLLM();
     const generated = await generateQuestions(provider, chunks, options);
     const rows = generated.map((payload) => ({

@@ -32,6 +32,10 @@ export function TrainerScreen({
   const [material, setMaterial] = useState(
     materialId ?? state.materials[0]?.id ?? "",
   );
+  const readyMaterials = state.materials.filter((m) => demo || m.status === "ready");
+  const selectedMaterial = readyMaterials.some((m) => m.id === material)
+    ? material
+    : (readyMaterials[0]?.id ?? "");
   const [count, setCount] = useState(3);
   const [difficulty, setDifficulty] = useState(2);
   const [type, setType] = useState("single");
@@ -41,6 +45,20 @@ export function TrainerScreen({
     "Apply sampling concepts to a household survey.",
   );
   const [title, setTitle] = useState("Statistical capacity practice quiz");
+  const canGenerate = !!selectedMaterial &&
+    (demo || (Number.isInteger(count) && count >= 1 && count <= 10));
+  const [excludedQuestions, setExcludedQuestions] = useState<string[]>([]);
+  const selectedQuestions = state.questions.filter(
+    (q) => demo || !excludedQuestions.includes(q.id),
+  );
+  const approvedCount = selectedQuestions.filter((q) =>
+    state.approvedQuestions.includes(q.id),
+  ).length;
+  const canPublish =
+    selectedQuestions.length > 0 &&
+    selectedQuestions.length <= 50 &&
+    approvedCount === selectedQuestions.length &&
+    title.trim().length >= 3;
   async function upload(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -75,6 +93,7 @@ export function TrainerScreen({
         notify(
           `Private upload saved. Status: ${data.status}. Select Process to extract and index it.`,
         );
+        setMaterial(data.id);
         router.refresh();
       }
     } catch (e) {
@@ -84,10 +103,11 @@ export function TrainerScreen({
     }
   }
   async function generate() {
+    if (!canGenerate || busy) return;
     setBusy(true);
     try {
       if (demo) {
-        if (material !== "sample")
+        if (selectedMaterial !== "sample")
           throw new Error(
             "Prewritten demo examples are grounded in the built-in Sampling essentials material only. Real generation from your upload requires an AI provider.",
           );
@@ -108,7 +128,7 @@ export function TrainerScreen({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            materialId: material,
+            materialId: selectedMaterial,
             count,
             difficulty,
             type,
@@ -133,14 +153,11 @@ export function TrainerScreen({
   async function publish() {
     setBusy(true);
     try {
-      if (
-        !state.questions.length ||
-        state.questions.some((q) => !state.approvedQuestions.includes(q.id))
-      )
-        throw new Error("Review and approve every question first.");
+      if (!canPublish)
+        throw new Error("Select 1–50 approved questions and enter a title of at least 3 characters.");
       const ok = await act(
         "publish",
-        { title, ids: state.questions.map((q) => q.id) },
+        { title: title.trim(), ids: selectedQuestions.map((q) => q.id) },
         (s) => ({ ...s, published: true }),
       );
       if (ok)
@@ -165,7 +182,8 @@ export function TrainerScreen({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      notify(`Processing complete: ${data.chunks ?? 0} chunks.`);
+      notify(data.status === "completed" ? "Material was already processed." : `Processing complete: ${data.chunks ?? 0} chunks.`);
+      setMaterial(id);
       router.refresh();
     } catch (e) {
       notify(e instanceof Error ? e.message : "Processing failed");
@@ -276,12 +294,13 @@ export function TrainerScreen({
               <div className="form-grid">
                 <Field label="Learning material">
                   <select
-                    value={material}
+                    value={selectedMaterial}
                     onChange={(e) => setMaterial(e.target.value)}
                   >
+                    {!selectedMaterial && <option value="">No ready material</option>}
                     {state.materials.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
+                      <option key={m.id} value={m.id} disabled={!demo && m.status !== "ready"}>
+                        {m.name}{!demo && m.status !== "ready" ? ` (${m.status ?? "not ready"})` : ""}
                       </option>
                     ))}
                   </select>
@@ -352,8 +371,14 @@ export function TrainerScreen({
                   />
                 </Field>
               </div>
+              {!selectedMaterial && (
+                <p className="token-hint">
+                  Upload and process a learning material before generating drafts.{" "}
+                  <RouteLink href={href("/trainer/materials")}>Open learning materials</RouteLink>
+                </p>
+              )}
               <div className="form-actions">
-                <Button onClick={generate} disabled={busy || !material}>
+                <Button onClick={generate} disabled={busy || !canGenerate}>
                   <Sparkles size={16} />
                   {busy
                     ? "Working…"
@@ -384,7 +409,22 @@ export function TrainerScreen({
             </div>
           </Card>
           {state.questions.map((q) => (
-            <QuestionEditor key={q.id} question={q} />
+            <div key={q.id}>
+              {!demo && section === "assessment-builder" && (
+                <label className="answer-option">
+                  <input
+                    type="checkbox"
+                    checked={!excludedQuestions.includes(q.id)}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setExcludedQuestions((ids) => checked ? ids.filter((id) => id !== q.id) : [...ids, q.id]);
+                    }}
+                  />
+                  Include this question in assessment
+                </label>
+              )}
+              <QuestionEditor question={q} />
+            </div>
           ))}
           {!state.questions.length && (
             <Empty
@@ -402,13 +442,12 @@ export function TrainerScreen({
                 />
               </Field>
               <p className="token-hint">
-                {state.approvedQuestions.length}/{state.questions.length}{" "}
-                approved. Publication requires approval of all selected
-                questions.
+                {approvedCount}/{selectedQuestions.length}{" "}
+                selected questions approved. Select 1–50 approved questions to publish.
               </p>
               <div className="form-actions">
                 <Button
-                  disabled={busy || !state.questions.length}
+                  disabled={busy || !canPublish}
                   onClick={publish}
                 >
                   <ClipboardCheck size={16} />
@@ -479,6 +518,7 @@ function QuestionEditor({ question: q }: { question: Question }) {
   const [stem, setStem] = useState(q.stem);
   const [explanation, setExplanation] = useState(q.explanation);
   const [answers, setAnswers] = useState(q.answer);
+  const [saving, setSaving] = useState(false);
   const approved = state.approvedQuestions.includes(q.id);
   async function save(approve: boolean) {
     const next = { ...q, stem, explanation, answer: answers };
@@ -486,7 +526,10 @@ function QuestionEditor({ question: q }: { question: Question }) {
       notify("Provide a meaningful stem, explanation and correct answer.");
       return;
     }
-    await act(
+    if (saving) return;
+    setSaving(true);
+    try {
+      await act(
       "question-update",
       { id: q.id, question: next, approve },
       (s) => ({
@@ -501,7 +544,10 @@ function QuestionEditor({ question: q }: { question: Question }) {
           : s.approvedQuestions.filter((id) => id !== q.id),
         published: false,
       }),
-    );
+      );
+    } finally {
+      setSaving(false);
+    }
   }
   return (
     <Card className="card-body">
@@ -575,10 +621,10 @@ function QuestionEditor({ question: q }: { question: Question }) {
             </fieldset>
             <p className="document-preview">{q.quote}</p>
             <div className="form-actions">
-              <Button variant="outline" onClick={() => save(false)}>
+              <Button variant="outline" disabled={saving} onClick={() => save(false)}>
                 Save draft
               </Button>
-              <Button onClick={() => save(true)}>
+              <Button disabled={saving} onClick={() => save(true)}>
                 <Check size={15} />
                 Approve reviewed question
               </Button>
