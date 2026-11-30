@@ -1,4 +1,16 @@
+import type { Role } from "./types";
+
+export function roleHome(role: Role): string {
+  switch (role) {
+    case "trainer": return "/trainer";
+    case "department_admin":
+    case "platform_admin": return "/admin";
+    default: return "/dashboard";
+  }
+}
+
 export const supportedRoots = [
+  "workspace",
   "dashboard",
   "onboarding",
   "profile",

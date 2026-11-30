@@ -54,7 +54,10 @@ export default function Home() {
               intelligent workspace.
             </p>
             <div className="hero-actions">
-              <Link className="button button-primary" href="/demo/dashboard">
+              <Link className="button button-primary" href="/login">
+                Sign in with Google <ArrowRight size={18} />
+              </Link>
+              <Link className="button button-outline" href="/demo/dashboard">
                 Explore the live demo <ArrowRight size={18} />
               </Link>
               <Link className="hero-secondary-link" href="/how-it-works">
@@ -62,8 +65,7 @@ export default function Home() {
               </Link>
             </div>
             <p className="microcopy">
-              <Check size={15} /> No account required <span>·</span> Synthetic
-              data <span>·</span> Reset any time
+              <Check size={15} /> Secure Google authentication <span>·</span> Role-based workspaces
             </p>
             <div className="hero-context">
               <span>DESIGNED TO COMPLEMENT</span>
@@ -115,9 +117,7 @@ export default function Home() {
               <h2>Built around the work you do.</h2>
             </div>
             <p>
-              Explore real workflows with clearly
-              <br />
-              labeled demonstration records.
+              Dedicated workspaces for learning, assessment authoring and administration.
             </p>
           </div>
           <div className="audience-grid">

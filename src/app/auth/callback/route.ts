@@ -11,11 +11,11 @@ export async function GET(req: Request) {
       const { error } = await db.auth.exchangeCodeForSession(code);
       if (!error)
         return NextResponse.redirect(
-          `${origin}${url.searchParams.get("next") === "/reset-password" ? "/reset-password" : "/dashboard"}`,
+          `${origin}${url.searchParams.get("next") === "/reset-password" ? "/reset-password" : "/workspace"}`,
         );
     } catch {
       /* Do not expose OAuth codes or provider details. */
     }
   }
-  return NextResponse.redirect(`${origin}/login`);
+  return NextResponse.redirect(`${origin}/login?oauth=failed`);
 }

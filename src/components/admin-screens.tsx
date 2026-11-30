@@ -60,8 +60,8 @@ export function AdminScreen({ section = "analytics" }: { section?: string }) {
     ["impact-simulator", "Impact simulator"],
     ["integrations", "Integrations"],
     ["users", "Access controls"],
-    ["audit-logs", "Audit status"],
-  ];
+    ["audit-logs", "Audit logs"],
+  ].filter(([key]) => demo || role === "platform_admin" || !["integrations", "users", "audit-logs"].includes(key));
   if (section === "impact-simulator")
     return (
       <>
@@ -124,6 +124,38 @@ export function AdminScreen({ section = "analytics" }: { section?: string }) {
         </div>
       </>
     );
+  if (!demo && section === "audit-logs")
+    return <>
+      <AdminNav nav={nav} href={href} />
+      <Card className="card-body">
+        <h2>Organization audit trail</h2>
+        <p className="muted">Latest 100 authorized events. No synthetic records.</p>
+        {state.auditRecords?.length ? <div className="table-scroll"><table>
+          <caption>Recent organization activity</caption>
+          <thead><tr><th>Event</th><th>Resource ID</th><th>Time (UTC)</th></tr></thead>
+          <tbody>{state.auditRecords.map((r) => <tr key={r.id}><td>{r.action}</td><td>{r.resource_id ?? "—"}</td><td>{r.created_at}</td></tr>)}</tbody>
+        </table></div> : <Empty title="No audit events yet" description="Recorded actions will appear here." />}
+      </Card>
+    </>;
+  if (!demo && section === "users")
+    return <>
+      <AdminNav nav={nav} href={href} />
+      <Card className="card-body">
+        <h2>Access controls</h2>
+        <p className="muted">Your verified membership. Role changes require trusted provisioning; self-promotion is disabled.</p>
+        <dl><dt>Role</dt><dd>{state.workspaceMembership?.role ?? role}</dd><dt>Organization ID</dt><dd>{state.workspaceMembership?.organizationId ?? "Unavailable"}</dd><dt>Department ID</dt><dd>{state.workspaceMembership?.departmentId ?? "Not assigned"}</dd></dl>
+      </Card>
+    </>;
+  if (!demo && section === "learning-plans")
+    return <>
+      <AdminNav nav={nav} href={href} />
+      <Card className="card-body">
+        <h2>Saved planning scenarios</h2>
+        <p className="muted">Your latest 50 saved assumptions. These are projections, not assigned cohort plans.</p>
+        <RouteLink href={href("/admin/impact-simulator")}>Create planning scenario</RouteLink>
+        {state.savedScenarios?.length ? <div className="section-stack">{state.savedScenarios.map((s) => <Card className="card-body" key={s.id}><h3>{s.created_at}</h3><pre className="document-preview">{JSON.stringify(s.assumptions, null, 2)}</pre></Card>)}</div> : <Empty title="No saved scenarios" description="Use the impact simulator to save a planning scenario." />}
+      </Card>
+    </>;
   if (["learning-plans", "users", "audit-logs"].includes(section))
     return (
       <>

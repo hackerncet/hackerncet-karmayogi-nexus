@@ -7,11 +7,15 @@ import { Button } from "./ui/button";
 export function AuthForm({
   mode,
   configured,
+  legacyPassword = false,
+  oauthFailed = false,
 }: {
   mode: "login" | "signup" | "forgot-password" | "reset-password";
   configured: boolean;
+  legacyPassword?: boolean;
+  oauthFailed?: boolean;
 }) {
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(oauthFailed ? "Sign-in could not be completed. Try again using the same browser." : "");
   const [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -54,7 +58,7 @@ export function AuthForm({
         ? "Reset your password"
         : mode === "reset-password"
           ? "Choose a new password"
-          : "Welcome to your next chapter";
+          : "Sign in to Karmayogi Nexus";
   return (
     <Card className="auth-wrap">
       <Link href="/" className="brand">
@@ -67,7 +71,7 @@ export function AuthForm({
       <p>
         {configured
           ? "Your account uses Supabase authentication. Roles are assigned by trusted administrators."
-          : "Live authentication is not configured on this deployment. The isolated demonstration is available without an account."}
+          : "Authentication is temporarily unavailable. Contact your workspace administrator."}
       </p>
       {(mode === "login" || mode === "signup") && (
         <div className="google-auth">
@@ -83,12 +87,12 @@ export function AuthForm({
               <path fill="#FBBC05" d="M4.86 14.16A7.2 7.2 0 0 1 4.5 12c0-.75.13-1.48.36-2.16V7H1.12A12 12 0 0 0 0 12c0 1.93.46 3.75 1.12 5.36l3.74-2.9Z" />
               <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.44-3.44A11.52 11.52 0 0 0 12 0 12 12 0 0 0 1.12 7l3.74 2.84C5.87 6.99 8.58 4.75 12 4.75Z" />
             </svg>
-            Continue with Google
+            Sign in with Google
           </Button>
-          <div className="auth-divider"><span>or continue with email</span></div>
+          {legacyPassword && <div className="auth-divider"><span>or continue with email</span></div>}
         </div>
       )}
-      <form onSubmit={submit}>
+      {legacyPassword && <form onSubmit={submit}>
         {mode === "signup" && (
           <Field label="Display name">
             <input
@@ -136,14 +140,10 @@ export function AuthForm({
                   ? "Send recovery link"
                   : "Update password"}
         </Button>
-        {message && (
-          <p role="status" className="feedback">
-            {message}
-          </p>
-        )}
-      </form>
+      </form>}
+      {message && <p role="status" className="feedback">{message}</p>}
       <div className="auth-links">
-        <Link
+        {legacyPassword && <><Link
           className="text-link"
           href={mode === "login" ? "/signup" : "/login"}
         >
@@ -151,13 +151,13 @@ export function AuthForm({
         </Link>
         <Link className="text-link" href="/forgot-password">
           Forgot password?
-        </Link>
+        </Link></>}
         <Link className="text-link" href="/demo/dashboard">
-          Explore demonstration →
+          Explore isolated demonstration →
         </Link>
       </div>
       <p style={{ marginTop: 25 }}>
-        Independent SIH demonstration. No government endorsement.
+        Independent platform. No government endorsement.
       </p>
     </Card>
   );

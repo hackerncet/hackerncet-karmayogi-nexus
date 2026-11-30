@@ -1,8 +1,8 @@
 import "server-only";
 import { actor } from "@/lib/supabase/server";
-import { profileInput } from "@/lib/http";
+import { HttpError, profileInput } from "@/lib/http";
 import type { DemoState, Evidence, Question, Role } from "@/lib/types";
-export async function workspaceSnapshot(allowed?: Role[]) {
+export async function workspaceSnapshot(allowed?: Role[], path = "") {
   const context = await actor(allowed);
   const { db, user, membership } = context;
   const results = await Promise.all([
@@ -47,7 +47,7 @@ export async function workspaceSnapshot(allowed?: Role[]) {
     results;
   const fallback = {
     name: profile.data?.display_name ?? "Learner",
-    designation: "Learner",
+    designation: membership.role.replaceAll("_", " "),
     department: "",
     assignment: "",
     education: "",
@@ -94,11 +94,31 @@ export async function workspaceSnapshot(allowed?: Role[]) {
     messages: (messages.data ?? []) as DemoState["messages"],
     assessmentDrafts: {},
     liveAssessments: assessments.data ?? [],
+    workspaceMembership: { organizationId: membership.org_id, departmentId: membership.department_id, role: membership.role },
   };
   if (["department_admin", "platform_admin"].includes(membership.role)) {
     const { data, error } = await db.rpc("workforce_summary");
     if (error) throw error;
     state.organizationAnalytics = data;
+  }
+  if (path === "/admin/audit-logs" && membership.role === "platform_admin") {
+    const { data, error } = await db.from("audit_logs")
+      .select("id,action,resource_id,created_at")
+      .eq("org_id", membership.org_id)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new HttpError(503, "Audit records are temporarily unavailable.");
+    state.auditRecords = data ?? [];
+  }
+  if (path === "/admin/learning-plans" && ["department_admin", "platform_admin"].includes(membership.role)) {
+    const { data, error } = await db.from("workforce_scenarios")
+      .select("id,created_at,assumptions")
+      .eq("org_id", membership.org_id)
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) throw new HttpError(503, "Saved planning scenarios are temporarily unavailable.");
+    state.savedScenarios = data ?? [];
   }
   return { state, role: membership.role };
 }
