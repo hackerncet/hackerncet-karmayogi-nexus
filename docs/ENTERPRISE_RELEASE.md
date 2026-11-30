@@ -13,3 +13,6 @@ Google-only application entry by default, with a temporary server-side AUTH_ALLO
 Separate live navigation and landing for learner, trainer and admin; real organization-scoped audit view for platform admins; current membership view and saved planning scenarios; trainer workflow metrics. Public demo remains isolated for preview and regression testing, and is not the primary entry.
 ## Release gates
 CI lint/typecheck/unit/build/browser; hosted OAuth and logout; user/organization isolation; real storage and AI generation; role provisioning and audit checks; operational backups, monitoring, privacy/retention and load testing. Full user administration, cohort assignments, verified external course feeds, production AI and deployment verification remain release blockers. Do not claim government affiliation or enterprise readiness before these gates pass.
+
+## Subsequent authentication decision
+Direct email/password supersedes the earlier Google-first application flow. See [Direct password authentication](DIRECT_PASSWORD_AUTH.md).

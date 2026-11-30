@@ -54,15 +54,12 @@ const copy: Record<string, { title: string; paragraphs: string[] }> = {
 };
 export default async function Page({
   params,
-  searchParams,
 }: {
   params: Promise<{ slug: string[] }>;
-  searchParams: Promise<{ oauth?: string | string[] }>;
 }) {
   const { slug } = await params;
   const path = "/" + slug.join("/");
-  const legacyPassword = process.env.AUTH_ALLOW_LEGACY_PASSWORD === "true";
-  if (!legacyPassword && ["/signup", "/forgot-password", "/reset-password"].includes(path)) redirect("/login");
+  if (["/forgot-password", "/reset-password"].includes(path)) redirect("/login");
   if (path === "/workspace") {
     let destination: string;
     try {
@@ -75,7 +72,7 @@ export default async function Page({
     redirect(destination);
   }
   if (
-    ["login", "signup", "forgot-password", "reset-password"].includes(
+    ["login", "signup"].includes(
       slug[0],
     ) &&
     slug.length === 1
@@ -84,11 +81,9 @@ export default async function Page({
       <main id="main">
         <AuthForm
           mode={
-            slug[0] as "login" | "signup" | "forgot-password" | "reset-password"
+            slug[0] as "login" | "signup"
           }
           configured={configured()}
-          legacyPassword={legacyPassword}
-          oauthFailed={(await searchParams).oauth === "failed"}
         />
       </main>
     );
