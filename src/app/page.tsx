@@ -55,7 +55,7 @@ export default function Home() {
             </p>
             <div className="hero-actions">
               <Link className="button button-primary" href="/login">
-                Sign in with Google <ArrowRight size={18} />
+                Sign in with email <ArrowRight size={18} />
               </Link>
               <Link className="button button-outline" href="/demo/dashboard">
                 Explore the live demo <ArrowRight size={18} />
@@ -65,7 +65,7 @@ export default function Home() {
               </Link>
             </div>
             <p className="microcopy">
-              <Check size={15} /> Secure Google authentication <span>·</span> Role-based workspaces
+              <Check size={15} /> Secure password authentication <span>·</span> Role-based workspaces
             </p>
             <div className="hero-context">
               <span>DESIGNED TO COMPLEMENT</span>

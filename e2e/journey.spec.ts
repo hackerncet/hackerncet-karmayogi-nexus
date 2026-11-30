@@ -318,17 +318,19 @@ test("all declared primary routes resolve and unknown routes return 404", async 
   expect((await request.get("/demo/missing-path")).status()).toBe(404);
 });
 
-test("production sign-in is Google-first and role landing is protected", async ({ page, request }) => {
+test("direct email sign-in and registration protect the role landing", async ({ page, request }) => {
   await page.goto("/login");
-  await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
-  await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
-  const legacy = await request.post("/api/auth", {
-    headers: { origin: "http://localhost:3000" },
-    form: { action: "signup" },
-  });
-  expect(legacy.status()).toBe(403);
+  await expect(page.getByLabel("Email address")).toBeVisible();
+  await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with Google" })).toHaveCount(0);
+  await page.goto("/signup");
+  await expect(page.getByLabel("Confirm password")).toBeVisible();
+  for (const action of ["google", "forgot-password", "reset-password"]) {
+    const response = await request.post("/api/auth", {
+      headers: { origin: "http://localhost:3000" }, form: { action },
+    });
+    expect(response.status()).toBe(403);
+  }
   await page.goto("/workspace");
   await expect(page).toHaveURL(/\/login$/);
-  await page.goto("/login?oauth=failed");
-  await expect(page.getByRole("status")).toContainText("Sign-in could not be completed");
 });
